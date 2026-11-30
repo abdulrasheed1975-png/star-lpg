@@ -67,6 +67,13 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--flame);b
 .gps-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .gps-msg{font-size:.88rem;color:var(--muted)}
 .gps-msg.ok{color:var(--green-d);font-weight:600}
+.sizes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.sz{border:1.5px solid var(--line);border-radius:12px;background:#fff;padding:8px 4px 6px;text-align:center;cursor:pointer;font:inherit;color:var(--ink)}
+.sz img,.sz .cmm{height:76px;width:auto;margin:0 auto 4px;display:block}
+.sz .cmm{width:40px;border-radius:12px 12px 6px 6px;background:linear-gradient(90deg,#9E0C24,#C8102E 45%,#8A0A1F);color:#fff;font-weight:800;font-size:.7rem;display:grid;place-items:center}
+.sz b{display:block;font-size:.88rem;color:var(--navy)}
+.sz small{display:block;font-size:.7rem;color:var(--muted)}
+.sz[aria-pressed=true]{border-color:var(--flame);background:#FFF1E8;box-shadow:0 0 0 3px rgba(242,107,29,.15)}
 .rate{font-size:.88rem;color:var(--flame-d);font-weight:700;margin-top:6px;min-height:1.2em}
 .notice{background:#FFF8E6;border:1px solid #FBE3A6;border-radius:12px;padding:12px 14px;font-size:.94rem;color:#6B5313;margin-bottom:14px}
 .done{text-align:center}
@@ -146,8 +153,15 @@ footer a{color:var(--muted)}
 
       <div class="field hidden" id="bizRow"><label for="biz">Business name</label><input id="biz" name="biz" placeholder="Restaurant / bakery / factory"></div>
 
+      <div class="field"><label>Cylinder size</label>
+        <div class="sizes" id="sizePick">
+          <button type="button" class="sz" data-v="5 KG"><img src="hd-5kg-yellow.webp" alt="5 KG cylinder"><b>5 KG</b><small>Chhota ghar</small></button>
+          <button type="button" class="sz" data-v="10 KG"><img src="hd-10kg-orange.webp" alt="10 KG cylinder"><b>10 KG</b><small>Family</small></button>
+          <button type="button" class="sz" data-v="13 KG"><img src="hd-13kg-red.webp" alt="13 KG cylinder"><b>13 KG</b><small>Bari family</small></button>
+          <button type="button" class="sz" data-v="45.4 KG"><span class="cmm">45.4</span><b>45.4 KG</b><small>Commercial</small></button>
+        </div></div>
       <div class="row2">
-        <div class="field"><label for="size">Cylinder size</label>
+        <div class="field"><label for="size">Selected size</label>
           <select id="size" name="size">
             <option value="5 KG">5 KG</option>
             <option value="10 KG">10 KG</option>
@@ -329,7 +343,10 @@ function showRate(){
 const f = $('orderForm');
 const val = n => { const el = f.elements[n]; if (!el) return ''; if (el.type === 'checkbox') return el.checked ? el.value : '';
   if (el instanceof RadioNodeList) return el.value; return (el.value || '').trim(); };
-f.addEventListener('change', () => { $('bizRow').classList.toggle('hidden', val('ctype') !== 'Commercial'); showRate(); });
+f.addEventListener('change', () => { $('bizRow').classList.toggle('hidden', val('ctype') !== 'Commercial'); showRate(); syncSizes(); });
+function syncSizes(){ document.querySelectorAll('.sz').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === $('size').value))); }
+document.querySelectorAll('.sz').forEach(b => b.addEventListener('click', () => { $('size').value = b.dataset.v; syncSizes(); showRate(); }));
+syncSizes();
 
 let gps = null;
 $('gpsBtn').addEventListener('click', () => {
@@ -388,7 +405,7 @@ f.addEventListener('submit', async e => {
 });
 $('newOrderBtn').addEventListener('click', () => {
   f.reset(); gps = null; $('gpsMsg').className = 'gps-msg'; $('gpsMsg').textContent = 'Rider ko seedha aap tak pohanchne mein madad milti hai.';
-  $('bizRow').classList.add('hidden'); showRate();
+  $('bizRow').classList.add('hidden'); showRate(); syncSizes();
   $('doneCard').classList.add('hidden'); f.classList.remove('hidden');
 });
 
