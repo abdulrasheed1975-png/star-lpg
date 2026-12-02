@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0B2545">
+<title>Star LPG Staff</title>
+<link rel="icon" href="../icon-192.png">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="../style.css">
+<style>header{background:#14213D}.brand b{color:var(--sun)}</style>
+</head>
+<body>
+
+<header><div class="wrap">
+  <div class="brand">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#13315C"/><path d="M20 7c1.4 5 7 6.8 7 13.6a7 7 0 0 1-14 0c0-3.2 1.6-5.2 3.4-6.4.3 2.6 1.4 3.9 2.7 4.5C18.6 15.5 20 11.8 20 7z" fill="#F26B1D"/><path d="M20 19c.6 2 3 2.8 3 5.4a3 3 0 0 1-6 0c0-1.4.7-2.2 1.5-2.8.2 1 .6 1.6 1.2 1.9-.2-1.7.3-3.2.3-4.5z" fill="#FFB627"/></svg>
+    <span>Star LPG <b id="roleName">Staff</b></span>
+    <span id="syncDot" class="sync"></span>
+  </div>
+  <button id="logoutBtn" class="hbtn hidden">Logout</button>
+</div></header>
+
+<!-- ============ LOGIN ============ -->
+<main id="v-login" data-view class="hidden"><section><div class="wrap" style="max-width:420px">
+  <form id="loginForm" class="card">
+    <h2>Staff login</h2>
+    <p class="sub">Rider, store manager ya admin — apne account se login karein.</p>
+    <div class="field"><label for="lEmail">Email</label><input id="lEmail" type="email" autocomplete="username" required></div>
+    <div class="field"><label for="lPass">Password</label><input id="lPass" type="password" autocomplete="current-password" required></div>
+    <button class="btn btn-navy btn-block">Login</button>
+    <p class="sub" style="margin:12px 0 0">Naya staff? <a href="#" id="toSignup">Account banayein</a> · <a href="#" id="forgot">Password bhool gaye</a></p>
+  </form>
+  <form id="signupForm" class="card hidden">
+    <h2>Naya staff account</h2>
+    <p class="sub">Account banne ke baad admin aap ka role (rider / manager) aur branch set karega.</p>
+    <div class="field"><label for="sName">Poora naam</label><input id="sName" required></div>
+    <div class="field"><label for="sPhone">Mobile</label><input id="sPhone" type="tel" inputmode="tel" required></div>
+    <div class="field"><label for="sEmail">Email</label><input id="sEmail" type="email" required></div>
+    <div class="field"><label for="sPass">Password (kam az kam 6)</label><input id="sPass" type="password" minlength="6" required></div>
+    <button class="btn btn-navy btn-block">Account banayein</button>
+    <p class="sub" style="margin:12px 0 0"><a href="#" id="toLogin">← Login</a></p>
+  </form>
+</div></section></main>
+
+<!-- ============ PENDING ============ -->
+<main id="v-pending" data-view class="hidden"><section><div class="wrap" style="max-width:420px">
+  <div class="card" style="text-align:center"><div style="font-size:2.4rem">⏳</div>
+    <h2>Admin approval ka intezar</h2>
+    <p class="sub" id="pendingMsg">Aap ka account ban gaya hai. Admin role aur branch set karega, phir yeh screen khud badal jayegi.</p></div>
+</div></section></main>
+
+<!-- ============ RIDER ============ -->
+<main id="v-rider" data-view class="hidden"><section><div class="wrap">
+  <div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+    <div><b id="rHello"></b><div class="sub" style="margin:0" id="rGps">GPS band</div></div>
+    <label class="switch"><input type="checkbox" id="onlineSw"> Online</label>
+  </div>
+  <div class="stats">
+    <div class="stat"><b id="rsAssigned">0</b><span>Assigned</span></div>
+    <div class="stat"><b id="rsOut">0</b><span>Rastay mein</span></div>
+    <div class="stat"><b id="rsDone">0</b><span>Aaj delivered</span></div>
+    <div class="stat"><b id="rsCash">0</b><span>Aaj cash</span></div>
+  </div>
+  <div id="riderList"></div>
+</div></section></main>
+
+<!-- ============ MANAGER / ADMIN ============ -->
+<main id="v-ops" data-view class="hidden">
+  <section id="t-orders"><div class="wrap">
+    <div class="stats">
+      <div class="stat"><b id="stNew">0</b><span>New</span></div>
+      <div class="stat"><b id="stConf">0</b><span>Confirmed</span></div>
+      <div class="stat"><b id="stOut">0</b><span>Assigned / Out</span></div>
+      <div class="stat"><b id="stToday">0</b><span>Aaj delivered</span></div>
+    </div>
+    <div class="toolbar">
+      <select id="fBranch"></select>
+      <select id="fStatus">
+        <option value="active">Active orders</option><option value="">Sab orders</option>
+        <option value="new">New</option><option value="confirmed">Confirmed</option><option value="assigned">Rider assigned</option>
+        <option value="out">Out for delivery</option><option value="delivered">Delivered</option><option value="cancelled">Cancelled</option>
+      </select>
+      <input id="fSearch" placeholder="🔍 Naam / phone / SL-" style="flex:1;min-width:150px;padding:10px">
+    </div>
+    <div id="orderList"></div>
+  </div></section>
+
+  <section id="t-riders" class="hidden"><div class="wrap">
+    <div class="card"><h2>Riders live</h2><p class="sub">Online riders ki last location (har ~15 sec update).</p><div id="ridersMap" class="map" style="height:340px"></div></div>
+    <div id="ridersList"></div>
+  </div></section>
+
+  <section id="t-rates" class="hidden"><div class="wrap">
+    <form id="ratesForm" class="card">
+      <h2>Aaj ke rates (Rs. per cylinder)</h2>
+      <p class="sub">Customer app mein order form par dikhte hain. Khali chhoren to "rate confirm par" dikhega.</p>
+      <div class="row2" id="rateFields"></div>
+      <div class="field"><label for="notice">Customers ke liye notice (optional)</label><input id="notice" placeholder="e.g. Delivery 9am – 10pm"></div>
+      <button class="btn btn-navy btn-block">Save rates</button>
+    </form>
+  </div></section>
+
+  <section id="t-reports" class="hidden"><div class="wrap">
+    <div class="toolbar"><select id="rRange"><option value="1">Aaj</option><option value="7" selected>Pichle 7 din</option><option value="30">Pichle 30 din</option></select></div>
+    <div id="reportBox"></div>
+  </div></section>
+
+  <section id="t-staff" class="hidden"><div class="wrap">
+    <div id="staffList"></div>
+    <div class="card"><h2>Branch locations</h2><p class="sub">Shop par khare ho kar "Meri location set" dabayein — customer app ka distance aur map isi se chalta hai.</p><div id="branchLocBox"></div></div>
+  </div></section>
+
+  <nav class="tabs" id="opsTabs">
+    <button data-tab="orders" aria-current="true"><span>📋</span>Orders<i class="dot hidden" id="newDot"></i></button>
+    <button data-tab="riders"><span>🛵</span>Riders</button>
+    <button data-tab="rates"><span>💰</span>Rates</button>
+    <button data-tab="reports"><span>📊</span>Reports</button>
+    <button data-tab="staff" class="adminOnly"><span>👥</span>Staff</button>
+  </nav>
+</main>
+
+<!-- modal -->
+<div id="modal" class="modal hidden"><form id="modalForm" class="card"></form></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
