@@ -93,10 +93,12 @@
 
   <section id="t-rates" class="hidden"><div class="wrap">
     <form id="ratesForm" class="card">
-      <h2>Aaj ke rates (Rs. per cylinder)</h2>
-      <p class="sub">Customer app mein order form par dikhte hain. Khali chhoren to "rate confirm par" dikhega.</p>
+      <h2>Aaj ke rates</h2>
+      <p class="sub">Refill = KG × gas rate. Naya cylinder = gas + khali cylinder. Save karte hi customer app mein naye rate dikhte hain.</p>
+      <p class="sub" id="rateStamp"></p>
       <div class="row2" id="rateFields"></div>
       <div class="field"><label for="notice">Customers ke liye notice (optional)</label><input id="notice" placeholder="e.g. Delivery 9am – 10pm"></div>
+      <div id="ratePreview" style="margin-bottom:12px"></div>
       <button class="btn btn-navy btn-block">Save rates</button>
     </form>
   </div></section>
@@ -114,7 +116,7 @@
   <nav class="tabs" id="opsTabs">
     <button data-tab="orders" aria-current="true"><span>📋</span>Orders<i class="dot hidden" id="newDot"></i></button>
     <button data-tab="riders"><span>🛵</span>Riders</button>
-    <button data-tab="rates"><span>💰</span>Rates</button>
+    <button data-tab="rates" class="adminOnly"><span>💰</span>Rates</button>
     <button data-tab="reports"><span>📊</span>Reports</button>
     <button data-tab="staff" class="adminOnly"><span>👥</span>Staff</button>
   </nav>

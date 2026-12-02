@@ -1,6 +1,6 @@
 import {
   FIREBASE_CONFIG, FB, SIZES, BRANCHES, DEFAULT_BRANCH_LOC, STATUS,
-  shortId, esc, money, fmtTime, toDate, waLink, km, native, notify, toast
+  shortId, esc, money, fmtTime, toDate, waLink, km, native, notify, toast, priceFor
 } from "../config.js";
 
 const { initializeApp } = await import(FB + "firebase-app.js");
@@ -332,12 +332,14 @@ async function setStatus(o, data) {
 
 function confirmModal(o) {
   const sz = SIZES.find(s => s.v === o.size);
-  const rate = o.rate || settings.rates?.[sz?.key] || o.quotedRate || "";
+  const p = priceFor(sz, settings, o.orderType === "New cylinder");
+  const rate = o.rate || p?.each || o.quotedRate || "";
   openModal(`<h2>Confirm — ${shortId(o.id)}</h2>
     <p class="sub">${esc(o.size)} × ${esc(o.qty)} · ${esc(o.orderType)}${o.regulator ? " + regulator" : ""} · ${esc(o.name)}</p>
+    ${p ? `<p class="sub">Aaj: gas ${money(p.gas)} (${sz.kg} KG × Rs. ${p.rate})${o.orderType === "New cylinder" ? (p.empty === null ? " + khali cylinder ka rate set nahi" : ` + khali cylinder ${money(p.empty)}`) : ""}</p>` : ""}
     <div class="row2">
       <div class="field"><label for="mRate">Rate / cylinder (Rs.)</label><input id="mRate" inputmode="numeric" value="${rate}"></div>
-      <div class="field"><label for="mExtra">Extra (regulator, deposit, delivery)</label><input id="mExtra" inputmode="numeric" value="${o.extra ?? (o.regulator ? 800 : "")}"></div>
+      <div class="field"><label for="mExtra">Extra (regulator, deposit, delivery)</label><input id="mExtra" inputmode="numeric" value="${o.extra ?? (o.regulator ? (+settings.regulatorPrice || 800) : "")}"></div>
     </div>
     <div class="field"><label for="mEta">Delivery kitne minute mein?</label><input id="mEta" inputmode="numeric" value="${o.etaMin || 45}"></div>
     <div class="notice" id="mTotal"></div>
@@ -434,18 +436,39 @@ function renderRiders() {
 }
 
 /* ---- Rates ---- */
-$("rateFields").innerHTML = SIZES.map(s => `<div class="field"><label for="rt_${s.key}">${s.v} ${s.kind}</label><input id="rt_${s.key}" inputmode="numeric"></div>`).join("");
+/* ---- Rates (admin) ---- */
+$("rateFields").innerHTML = `
+  <div class="field"><label for="rt_gas">Gas rate — Rs. per KG</label><input id="rt_gas" inputmode="decimal"></div>
+  <div class="field"><label for="rt_reg">Regulator (Rs.)</label><input id="rt_reg" inputmode="numeric"></div>
+  <p class="sub" style="grid-column:1/-1;margin:6px 0 4px"><b>Khali cylinder ki qeemat</b> (sirf "New cylinder" order par lagti hai, gas alag)</p>` +
+  SIZES.map(s => `<div class="field"><label for="rt_${s.key}">${s.v} ${s.kind}</label><input id="rt_${s.key}" inputmode="numeric"></div>`).join("");
+function ratePreview() {
+  const pub = { gasRate: +$("rt_gas").value || 0, empty: Object.fromEntries(SIZES.map(s => [s.key, +$("rt_" + s.key).value.replace(/\D/g, "") || 0])) };
+  $("ratePreview").innerHTML = pub.gasRate ? `<table><tr><th>Size</th><th class="n">Refill</th><th class="n">Naya cylinder</th></tr>${SIZES.map(s => {
+    const r = priceFor(s, pub, false), n = priceFor(s, pub, true);
+    return `<tr><td>${s.v} ${s.kind}</td><td class="n">${money(r.gas)}</td><td class="n">${pub.empty[s.key] ? money(n.each) : "—"}</td></tr>`; }).join("")}</table>` : "";
+}
 function fillRates() {
   if ($("ratesForm").contains(document.activeElement)) return;
-  const r = settings.rates || {};
-  SIZES.forEach(s => $("rt_" + s.key).value = r[s.key] ?? "");
+  $("rt_gas").value = settings.gasRate ?? "";
+  $("rt_reg").value = settings.regulatorPrice ?? "";
+  SIZES.forEach(s => $("rt_" + s.key).value = settings.empty?.[s.key] ?? "");
   $("notice").value = settings.notice || "";
+  $("rateStamp").textContent = settings.ratesUpdatedAt ? `Aakhri update: ${fmtTime(settings.ratesUpdatedAt)}${settings.ratesUpdatedBy ? " · " + settings.ratesUpdatedBy : ""}` : "";
+  ratePreview();
 }
+$("ratesForm").addEventListener("input", ratePreview);
 $("ratesForm").onsubmit = async e => {
   e.preventDefault();
-  const r = {}; SIZES.forEach(s => { const v = parseInt($("rt_" + s.key).value.replace(/\D/g, "")); if (v) r[s.key] = v; });
-  try { await setDoc(doc(db, "settings", "public"), { rates: r, notice: $("notice").value.trim(), ratesUpdatedAt: serverTimestamp(), ratesUpdatedBy: me.name || "" }, { merge: true }); toast("Rates save ho gaye"); }
-  catch (err) { toast("Save fail: " + err.code); }
+  const gas = parseFloat($("rt_gas").value);
+  if (!gas || gas < 50 || gas > 2000) { toast("Gas rate per KG sahi likhein (e.g. 440)"); return; }
+  const empty = {}; SIZES.forEach(s => { const v = parseInt($("rt_" + s.key).value.replace(/\D/g, "")); if (v) empty[s.key] = v; });
+  if (!confirm(`Gas Rs. ${gas}/KG save karein? Customer app mein foran naye rate dikhenge.`)) return;
+  try {
+    await setDoc(doc(db, "settings", "public"), { gasRate: gas, empty, regulatorPrice: parseInt($("rt_reg").value.replace(/\D/g, "")) || 0,
+      notice: $("notice").value.trim(), ratesUpdatedAt: serverTimestamp(), ratesUpdatedBy: me.name || "" }, { merge: true });
+    toast("Rates save ho gaye");
+  } catch (err) { toast("Save fail: " + err.code); }
 };
 
 /* ---- Reports ---- */
