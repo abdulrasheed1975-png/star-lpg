@@ -58,9 +58,17 @@ function showRate() {
   const q = Math.max(1, parseInt($("qty").value) || 1), p = priceFor(s, pub, isNew), h = $("rateHint");
   if (!p) { h.textContent = "Rate order confirm hone par bataya jayega"; return; }
   const reg = $("reg").checked ? (+pub.regulatorPrice || 0) : 0;
+  const del = isNew ? 0 : (+pub.deliveryRefill || 0);
   let t = `Gas aaj Rs. ${p.rate}/KG · ${s.v} gas = ${money(p.gas)}`;
   if (isNew) t += p.empty === null ? " + khali cylinder (rate confirm par)" : ` + khali cylinder ${money(p.empty)}`;
-  if (p.each !== null) t += `\nTotal: ${money(p.each)}${q > 1 ? ` × ${q} = ${money(p.each * q)}` : ""}${reg ? ` + regulator ${money(reg)} = ${money(p.each * q + reg)}` : ""}`;
+  if (p.each !== null) {
+    const sub = p.each * q, extras = reg + del;
+    t += `\nTotal: ${money(p.each)}${q > 1 ? ` × ${q} = ${money(sub)}` : ""}`;
+    if (reg) t += ` + regulator ${money(reg)}`;
+    if (del) t += ` + delivery ${money(del)}`;
+    if (extras) t += ` = ${money(sub + extras)}`;
+    if (isNew && +pub.deliveryRefill) t += "\nNaye cylinder par delivery FREE 🎉";
+  }
   h.style.whiteSpace = "pre-line"; h.textContent = t;
 }
 $("qty").addEventListener("input", showRate);
@@ -142,7 +150,7 @@ $("orderForm").addEventListener("submit", async e => {
     customerType: ctype, name: v("name"), phone: v("phone"), business: ctype === "Commercial" ? v("biz") : "",
     size, kind: sz?.kind || "", qty: Math.max(1, parseInt(v("qty")) || 1), orderType: radio("otype"), regulator: $("reg").checked,
     branch: v("branch"), area: v("area"), address: v("address"), notes: v("notes"),
-    location: gps, quotedRate: priceFor(sz, pub, radio("otype") === "New cylinder")?.each || null, gasRate: +pub.gasRate || null,
+    location: gps, quotedRate: priceFor(sz, pub, radio("otype") === "New cylinder")?.each || null, gasRate: +pub.gasRate || null, deliveryCharge: radio("otype") === "New cylinder" ? 0 : (+pub.deliveryRefill || 0),
     status: "new", source: native("App") ? "android" : "web", createdAt: serverTimestamp(), updatedAt: serverTimestamp()
   };
   if ($("remember").checked) LS.set("slProfile", { name: order.name, phone: order.phone, address: order.address, area: order.area, biz: order.business, branch: order.branch, ctype, size, location: gps });
