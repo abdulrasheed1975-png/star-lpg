@@ -13,12 +13,22 @@ export const PHONE = "0300-8599961";
 export const ADDRESS = "Plot 177/1, Shop No 3, Main National Stadium Road, Dalmia, Karachi";
 
 export const SIZES = [
-  { v: "5 KG",    kind: "Fiber", key: "r5",   img: "hd-5kg-yellow.webp",  sub: "Chhota ghar" },
-  { v: "10 KG",   kind: "Fiber", key: "r10",  img: "hd-10kg-orange.webp", sub: "Family" },
-  { v: "13 KG",   kind: "Fiber", key: "r13",  img: "hd-13kg-red.webp",    sub: "Bari family" },
-  { v: "11.8 KG", kind: "Steel", key: "r118", img: "",                    sub: "Steel ghar" },
-  { v: "45.4 KG", kind: "Steel", key: "r45",  img: "45kg-red.webp",       sub: "Commercial" }
+  { v: "5 KG",    kg: 5,    kind: "Fiber", key: "r5",   img: "hd-5kg-yellow.webp",  sub: "Chhota ghar" },
+  { v: "10 KG",   kg: 10,   kind: "Fiber", key: "r10",  img: "hd-10kg-orange.webp", sub: "Family" },
+  { v: "13 KG",   kg: 13,   kind: "Fiber", key: "r13",  img: "hd-13kg-red.webp",    sub: "Bari family" },
+  { v: "11.8 KG", kg: 11.8, kind: "Steel", key: "r118", img: "",                    sub: "Steel ghar" },
+  { v: "45.4 KG", kg: 45.4, kind: "Steel", key: "r45",  img: "45kg-red.webp",       sub: "Commercial" }
 ];
+/* Qeemat: gas = KG × aaj ka gas rate; naya cylinder = gas + khali cylinder ki qeemat.
+   Sab rates admin app (Rates tab) se settings/public mein badalte hain. */
+export function priceFor(sz, pub, isNew) {
+  const rate = +(pub?.gasRate) || 0;
+  if (!sz || !rate) return null;
+  const gas = Math.round(sz.kg * rate);
+  const empty = isNew ? (+(pub?.empty?.[sz.key]) || null) : 0;
+  return { rate, gas, empty, each: empty === null ? null : gas + empty };
+}
+
 export const BRANCHES = ["Dalmia Road", "Saadi Town", "SITE / Orangi"];
 /* Approximate pins — admin app se "Set to my location" daba kar exact kar dein */
 export const DEFAULT_BRANCH_LOC = {

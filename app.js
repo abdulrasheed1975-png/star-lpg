@@ -1,6 +1,6 @@
 import {
   FIREBASE_CONFIG, FB, WA_NUMBER, SIZES, BRANCHES, DEFAULT_BRANCH_LOC, DELIVERY_RADIUS_KM, STATUS, FLOW,
-  shortId, esc, money, fmtTime, toDate, km, etaMinutes, native, notify, toast
+  shortId, esc, money, fmtTime, toDate, km, etaMinutes, native, notify, toast, priceFor
 } from "./config.js";
 
 const { initializeApp } = await import(FB + "firebase-app.js");
@@ -35,11 +35,11 @@ if (App) App.addListener("backButton", () => {
 
 /* ---------------- Settings (rates, notice, branch pins) ---------------- */
 const dot = $("syncDot");
-let rates = {}, branchLoc = { ...DEFAULT_BRANCH_LOC };
+let pub = {}, branchLoc = { ...DEFAULT_BRANCH_LOC };
 onSnapshot(doc(db, "settings", "public"), { includeMetadataChanges: true }, snap => {
   dot.className = "sync" + (snap.metadata.fromCache ? "" : " ok");
   const d = snap.exists() ? snap.data() : {};
-  rates = d.rates || {};
+  pub = d;
   branchLoc = { ...DEFAULT_BRANCH_LOC, ...(d.branchLoc || {}) };
   const nb = $("noticeBox");
   if (d.notice) { nb.textContent = d.notice; nb.classList.remove("hidden"); } else nb.classList.add("hidden");
@@ -54,11 +54,18 @@ function syncSizes() { document.querySelectorAll(".sz").forEach(b => b.setAttrib
 $("sizePick").addEventListener("click", e => { const b = e.target.closest(".sz"); if (b) { size = b.dataset.v; syncSizes(); showRate(); } });
 syncSizes();
 function showRate() {
-  const s = SIZES.find(x => x.v === size), r = rates[s?.key];
-  const q = Math.max(1, parseInt($("qty").value) || 1);
-  $("rateHint").textContent = r ? `Aaj ka rate: ${money(r)} / cylinder` + (q > 1 ? ` · Total ${money(r * q)}` : "") : "Rate order confirm hone par bataya jayega";
+  const s = SIZES.find(x => x.v === size), isNew = radio("otype") === "New cylinder";
+  const q = Math.max(1, parseInt($("qty").value) || 1), p = priceFor(s, pub, isNew), h = $("rateHint");
+  if (!p) { h.textContent = "Rate order confirm hone par bataya jayega"; return; }
+  const reg = $("reg").checked ? (+pub.regulatorPrice || 0) : 0;
+  let t = `Gas aaj Rs. ${p.rate}/KG · ${s.v} gas = ${money(p.gas)}`;
+  if (isNew) t += p.empty === null ? " + khali cylinder (rate confirm par)" : ` + khali cylinder ${money(p.empty)}`;
+  if (p.each !== null) t += `\nTotal: ${money(p.each)}${q > 1 ? ` × ${q} = ${money(p.each * q)}` : ""}${reg ? ` + regulator ${money(reg)} = ${money(p.each * q + reg)}` : ""}`;
+  h.style.whiteSpace = "pre-line"; h.textContent = t;
 }
 $("qty").addEventListener("input", showRate);
+document.querySelectorAll("input[name=otype]").forEach(r => r.addEventListener("change", showRate));
+$("reg").addEventListener("change", showRate);
 const radio = n => document.querySelector(`input[name=${n}]:checked`)?.value || "";
 document.querySelectorAll("input[name=ctype]").forEach(r => r.addEventListener("change", () => $("bizRow").classList.toggle("hidden", radio("ctype") !== "Commercial")));
 
@@ -135,7 +142,7 @@ $("orderForm").addEventListener("submit", async e => {
     customerType: ctype, name: v("name"), phone: v("phone"), business: ctype === "Commercial" ? v("biz") : "",
     size, kind: sz?.kind || "", qty: Math.max(1, parseInt(v("qty")) || 1), orderType: radio("otype"), regulator: $("reg").checked,
     branch: v("branch"), area: v("area"), address: v("address"), notes: v("notes"),
-    location: gps, quotedRate: rates[sz?.key] || null,
+    location: gps, quotedRate: priceFor(sz, pub, radio("otype") === "New cylinder")?.each || null, gasRate: +pub.gasRate || null,
     status: "new", source: native("App") ? "android" : "web", createdAt: serverTimestamp(), updatedAt: serverTimestamp()
   };
   if ($("remember").checked) LS.set("slProfile", { name: order.name, phone: order.phone, address: order.address, area: order.area, biz: order.business, branch: order.branch, ctype, size, location: gps });
