@@ -13,7 +13,7 @@ const {
 } = await import(FB + "firebase-auth.js");
 
 const $ = id => document.getElementById(id);
-const app = initializeApp(FIREBASE_CONFIG);
+const app = initializeApp(FIREBASE_CONFIG, "staff");   // alag naam: customer app ka anonymous login yahan na aaye
 let db;
 try { db = initializeFirestore(app, { localCache: persistentLocalCache() }); } catch (e) { db = initializeFirestore(app, {}); }
 const auth = initializeAuth(app, { persistence: [indexedDBLocalPersistence, browserLocalPersistence] });
@@ -59,7 +59,7 @@ $("logoutBtn").onclick = async () => {
 onAuthStateChanged(auth, user => {
   clearSubs(); me = null; uid = user?.uid || null;
   $("logoutBtn").classList.toggle("hidden", !user);
-  if (!user) { $("roleName").textContent = "Staff"; view("login"); return; }
+  if (!user || user.isAnonymous) { $("roleName").textContent = "Staff"; $("logoutBtn").classList.add("hidden"); view("login"); return; }
   let started = false;
   unsubs.push(onSnapshot(doc(db, "staff", user.uid), s => {
     live(s);
