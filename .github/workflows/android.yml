@@ -158,6 +158,7 @@ jobs:
             npx cap sync android
             cd android
             sed -i "s/versionCode 1$/versionCode ${{ github.run_number }}/; s/versionName \"1.0\"/versionName \"1.0.${{ github.run_number }}\"/" app/build.gradle
+            printf '\nandroid.signingConfigs.debug.storeFile = file("%s/.android/debug.keystore")\n' "$HOME" >> app/build.gradle
             chmod +x gradlew
             ./gradlew assembleDebug --no-daemon -q
           done
@@ -165,6 +166,7 @@ jobs:
           cp build/customer/android/app/build/outputs/apk/debug/app-debug.apk out/StarLPG.apk
           cp build/staff/android/app/build/outputs/apk/debug/app-debug.apk out/StarLPG-Staff.apk
           ls -la out
+          keytool -printcert -jarfile out/StarLPG.apk | grep SHA256
       - name: Publish download links
         env:
           GH_TOKEN: ${{ github.token }}
