@@ -1,0 +1,175 @@
+name: Build Android APKs
+# Builds the customer + staff Android apps from the website files in this repo
+# and publishes them at: Releases -> "apk-latest" (StarLPG.apk, StarLPG-Staff.apk)
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: android-apk
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Fixed test signing key (so new APKs install over old ones)
+        run: |
+          mkdir -p ~/.android
+          base64 -d > ~/.android/debug.keystore <<'KEY'
+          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
+          KEY
+      - name: Prepare app sources
+        run: |
+          pip install --quiet pillow
+          sudo apt-get install -y -qq fonts-dejavu-core >/dev/null || true
+          mkdir -p build/vendor-src && cd build/vendor-src
+          npm pack --silent firebase@10.12.2 leaflet@1.9.4
+          mkdir f l && tar -xzf firebase-10.12.2.tgz -C f && tar -xzf leaflet-1.9.4.tgz -C l
+          cd "$GITHUB_WORKSPACE"
+          python3 - <<'PY'
+          import json, os, re, shutil
+          from PIL import Image, ImageDraw, ImageFont
+          W = os.getcwd(); B = W + "/build"; V = B + "/vendor-src"
+          def rd(p): return open(p, encoding="utf-8").read()
+          def wr(p, s):
+              os.makedirs(os.path.dirname(p), exist_ok=True); open(p, "w", encoding="utf-8").write(s)
+          def fix_html(s, staff):
+              s = s.replace('<link rel="manifest" href="manifest.webmanifest">\n', "")
+              s = s.replace('<link rel="apple-touch-icon" href="icon-192.png">\n', "")
+              s = s.replace("https://unpkg.com/leaflet@1.9.4/dist/", "vendor/")
+              s = re.sub(r'<script>if \("serviceWorker".*?</script>\n', "", s)
+              if staff: s = s.replace('href="../', 'href="')
+              return s
+          cfg = re.sub(r'export const FB = .*', 'export const FB = "./vendor/";   // Firebase 10.12.2 bundled inside the app', rd(W + "/config.js"))
+          caps = {
+            "@capacitor/android": "~7.6.11", "@capacitor/app": "~7.1.2", "@capacitor/cli": "~7.6.11",
+            "@capacitor/core": "~7.6.11", "@capacitor/geolocation": "~7.1.8", "@capacitor/local-notifications": "~7.0.7"}
+          apps = {
+            "customer": dict(id="pk.starlpg.karachi", name="Star LPG", src=W, bg=(11, 37, 69), extra={}, android={"allowMixedContent": False}),
+            "staff": dict(id="pk.starlpg.staff", name="Star LPG Staff", src=W + "/staff", bg=(20, 33, 61),
+                          extra={"@capacitor-community/background-geolocation": "~1.3.2"},
+                          android={"allowMixedContent": False, "useLegacyBridge": True})}
+          for app, a in apps.items():
+              D = f"{B}/{app}"; www = D + "/www"; staff = app == "staff"
+              os.makedirs(www + "/vendor", exist_ok=True)
+              for f in ["app.js", "index.html", "privacy-policy.html"]:
+                  s = rd(f"{a['src']}/{f}")
+                  if f == "index.html": s = fix_html(s, staff)
+                  if f == "app.js": s = s.replace('"../config.js"', '"./config.js"')
+                  wr(f"{www}/{f}", s)
+              wr(www + "/config.js", cfg)
+              shutil.copy(W + "/style.css", www)
+              imgs = ["icon-192.png", "icon-512.png"] + ([] if staff else ["icon-maskable-512.png", "45kg-red.webp", "hd-10kg-orange.webp", "hd-13kg-red.webp", "hd-5kg-yellow.webp"])
+              for f in imgs: shutil.copy(f"{W}/{f}", www)
+              for n in ["app", "auth", "firestore"]:
+                  wr(f"{www}/vendor/firebase-{n}.js", rd(f"{V}/f/package/firebase-{n}.js").replace("https://www.gstatic.com/firebasejs/10.12.2/", "./"))
+              shutil.copy(V + "/l/package/dist/leaflet.js", www + "/vendor"); shutil.copy(V + "/l/package/dist/leaflet.css", www + "/vendor")
+              shutil.copytree(V + "/l/package/dist/images", www + "/vendor/images", dirs_exist_ok=True)
+              json.dump({"name": "star-lpg-" + app, "version": "1.0.0", "private": True,
+                         "dependencies": {**caps, **a["extra"]}, "devDependencies": {"@capacitor/assets": "^3.0.5"}},
+                        open(D + "/package.json", "w"), indent=2)
+              json.dump({"appId": a["id"], "appName": a["name"], "webDir": "www", "android": a["android"]}, open(D + "/capacitor.config.json", "w"), indent=2)
+              # app icon + splash
+              icon = Image.open(W + "/icon-512.png").convert("RGBA").resize((1024, 1024), Image.LANCZOS)
+              if staff:
+                  d = ImageDraw.Draw(icon)
+                  d.rounded_rectangle((180, 828, 845, 961), 30, fill=(255, 182, 39))
+                  try: font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 104)
+                  except Exception: font = ImageFont.load_default()
+                  d.text((512, 896), "STAFF", font=font, fill=(20, 33, 61), anchor="mm")
+              os.makedirs(D + "/assets", exist_ok=True)
+              icon.save(D + "/assets/icon-only.png")
+              fg = Image.new("RGBA", (1024, 1024), (0, 0, 0, 0)); fg.paste(icon.resize((640, 640), Image.LANCZOS), (192, 192)); fg.save(D + "/assets/icon-foreground.png")
+              Image.new("RGBA", (1024, 1024), a["bg"] + (255,)).save(D + "/assets/icon-background.png")
+              sp = Image.new("RGBA", (2732, 2732), a["bg"] + (255,)); sp.paste(icon.resize((700, 700), Image.LANCZOS), (1016, 1016), icon.resize((700, 700), Image.LANCZOS))
+              sp.save(D + "/assets/splash.png"); sp.save(D + "/assets/splash-dark.png")
+          print("prepared", list(apps))
+          PY
+      - name: Build APKs
+        run: |
+          set -e
+          mkdir -p out
+          for app in customer staff; do
+            cd "$GITHUB_WORKSPACE/build/$app"
+            npm install --no-audit --no-fund
+            npx cap add android
+            node -e '
+              const fs=require("fs"), f="android/app/src/main/AndroidManifest.xml"; let x=fs.readFileSync(f,"utf8");
+              for (const p of ["ACCESS_COARSE_LOCATION","ACCESS_FINE_LOCATION","POST_NOTIFICATIONS","VIBRATE"])
+                if (!x.includes(`android.permission.${p}"`)) x=x.replace("</manifest>",`    <uses-permission android:name="android.permission.${p}" />\n</manifest>`);
+              fs.writeFileSync(f,x);'
+            npx @capacitor/assets generate --android
+            npx cap sync android
+            cd android
+            sed -i "s/versionCode 1$/versionCode ${{ github.run_number }}/; s/versionName \"1.0\"/versionName \"1.0.${{ github.run_number }}\"/" app/build.gradle
+            chmod +x gradlew
+            ./gradlew assembleDebug --no-daemon -q
+          done
+          cd "$GITHUB_WORKSPACE"
+          cp build/customer/android/app/build/outputs/apk/debug/app-debug.apk out/StarLPG.apk
+          cp build/staff/android/app/build/outputs/apk/debug/app-debug.apk out/StarLPG-Staff.apk
+          ls -la out
+      - name: Publish download links
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete apk-latest --yes --cleanup-tag || true
+          gh release create apk-latest out/StarLPG.apk out/StarLPG-Staff.apk \
+            --title "Star LPG Android apps (build ${{ github.run_number }})" \
+            --notes "Customer app: StarLPG.apk | Staff app: StarLPG-Staff.apk | Built from commit ${{ github.sha }}" --latest
